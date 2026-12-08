@@ -1,69 +1,364 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { useRef, useState, type FormEvent } from "react";
+import { IBM_Plex_Sans, IBM_Plex_Mono } from "next/font/google";
+import {
+  FileSpreadsheet,
+  ShieldCheck,
+  Globe2,
+  Table2,
+  CheckCircle2,
+  Check,
+  Loader2,
+  AlertCircle,
+  Download,
+  ChevronDown,
+  ArrowRight,
+} from "lucide-react";
+
+const sans = IBM_Plex_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"] });
+const mono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500"] });
+
+// Swap in your own Formspree form ID when you're ready.
+const FORMSPREE_ENDPOINT = "https://formspree.io/f/mzegzona";
+
+const MESSY = `FIRST NATIONAL BANK            Pg 1/3
+Acct xxxx4471   STMT 01MAR-31MAR
+DATE   DETAILS                  AMT    BAL
+0301 ACME LTD INV1042 PMT RCVD  4200.00CR 6512.40
+0302 AWS EMEA SARL LUX REF88213 184.17 6328.23
+0304 STARBUCKS #2281 SEATTLE WA   12.60  6315.63
+0305 OFFICE DEPOT 0912       96.40
+   6219.23
+0307 ADOBE *SYSTEMS INC  54.99 6164.24
+Continued on next page...`;
+
+const HEAD = ["Date", "Description", "Category", "Debit", "Credit", "Balance"];
+const ROWS = [
+  ["2025-03-01", "ACME Ltd – Invoice 1042", "Income", "", "4,200.00", "6,512.40"],
+  ["2025-03-02", "AWS EMEA", "Hosting", "184.17", "", "6,328.23"],
+  ["2025-03-04", "Starbucks #2281", "Meals", "12.60", "", "6,315.63"],
+  ["2025-03-05", "Office Depot", "Office supplies", "96.40", "", "6,219.23"],
+  ["2025-03-07", "Adobe Systems", "Software", "54.99", "", "6,164.24"],
+];
+
+const BENEFITS = [
+  {
+    icon: ShieldCheck,
+    title: "Zero Data Retention",
+    text: "Files are processed in memory and wiped the moment your conversion finishes. Nothing is saved, so there is nothing to leak.",
+  },
+  {
+    icon: Globe2,
+    title: "Any Bank, Any Format",
+    text: "Works with US, UK, EU, and international PDF statements. No per-bank setup or templates to configure.",
+  },
+  {
+    icon: Table2,
+    title: "Accounting-Ready",
+    text: "Export to CSV or XLSX with clean columns that import into QuickBooks, Xero, or Excel without broken rows.",
+  },
+];
+
+const FAQ = [
+  {
+    q: "Is my financial data safe?",
+    a: "Your PDF is processed in memory and deleted as soon as the conversion finishes. We never write statements to disk, keep your transactions, or use them to train models.",
+  },
+  {
+    q: "Which banks and formats are supported?",
+    a: "Statements from banks in the US, UK, EU, and elsewhere. PDF2Ledger reads the layout of each statement directly, so there is no list of supported banks to check first.",
+  },
+  {
+    q: "How accurate is the conversion?",
+    a: "Each row's running balance is checked against the statement, and rows that don't reconcile are flagged so you can review them before importing.",
+  },
+];
+
+export default function Page() {
+  const emailRef = useRef<HTMLInputElement>(null);
+  const [email, setEmail] = useState("");
+  const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
+
+  function focusWaitlist() {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    setTimeout(() => emailRef.current?.focus({ preventScroll: true }), 500);
+  }
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    setStatus("loading");
+    try {
+      const res = await fetch(FORMSPREE_ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      if (!res.ok) throw new Error("Request failed");
+      setStatus("success");
+      setEmail("");
+    } catch {
+      setStatus("error");
+    }
+  }
+
+  function downloadCsv() {
+    const csv = [HEAD, ...ROWS].map((r) => r.map((c) => `"${c}"`).join(",")).join("\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "pdf2ledger-sample.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  const btn =
+    "inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-700 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2 disabled:opacity-60";
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
+    <div className={`${sans.className} min-h-screen bg-white text-slate-700 antialiased`}>
+      {/* Navbar */}
+      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/85 backdrop-blur">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5">
+          <a href="#" className="flex items-center gap-2.5 font-semibold text-slate-900">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-700 text-white">
+              <FileSpreadsheet className="h-4.5 w-4.5" size={18} />
+            </span>
+            PDF2Ledger
+          </a>
+          <button onClick={focusWaitlist} className={`${btn} !py-2`}>
+            Join Waitlist
+          </button>
+        </div>
+      </header>
+
+      <main>
+        {/* Hero */}
+        <section className="mx-auto max-w-3xl px-5 pb-14 pt-16 text-center sm:pt-24">
+          <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-sm font-medium text-emerald-800">
+            <ShieldCheck size={15} />
+            Privacy-First Bank Statement Converter
+          </span>
+          <h1 className="mt-6 text-4xl font-bold leading-[1.1] tracking-tight text-slate-900 sm:text-6xl">
+            Turn PDF Bank Statements into Clean Excel &amp; CSV in Seconds.
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+          <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-slate-600">
+            Stop manually typing transactions. Upload any PDF statement, get accurate columns ready for
+            QuickBooks, Xero, or Excel—with zero data stored on our servers.
           </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+
+          <div className="mx-auto mt-9 max-w-lg">
+            {status === "success" ? (
+              <div
+                role="status"
+                className="flex items-center justify-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-left font-medium text-emerald-900"
+              >
+                <CheckCircle2 className="shrink-0 text-emerald-700" size={24} />
+                You&apos;re on the list! We&apos;ll send your early access invite soon.
+              </div>
+            ) : (
+              <form onSubmit={onSubmit} className="flex flex-col gap-3 sm:flex-row">
+                <label htmlFor="email" className="sr-only">
+                  Email address
+                </label>
+                <input
+                  id="email"
+                  ref={emailRef}
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@company.com"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-slate-900 placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/25"
+                />
+                <button type="submit" disabled={status === "loading"} className={`${btn} shrink-0`}>
+                  {status === "loading" && <Loader2 className="animate-spin" size={16} />}
+                  {status === "loading" ? "Joining..." : "Get Early Access"}
+                </button>
+              </form>
+            )}
+            {status === "error" && (
+              <p role="alert" className="mt-3 flex items-center justify-center gap-2 text-sm text-red-600">
+                <AlertCircle size={16} />
+                We couldn&apos;t add you. Check your email address and try again.
+              </p>
+            )}
+            {status !== "success" && (
+              <p className="mt-3 text-sm text-slate-500">Free 10 pages upon launch. No credit card required.</p>
+            )}
+          </div>
+        </section>
+
+        {/* Before / After */}
+        <section className="mx-auto max-w-6xl px-5 pb-20">
+          <div className="grid items-stretch gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.45fr)]">
+            <div className="flex flex-col">
+              <p className="mb-3 text-sm font-medium text-slate-500">Before: the PDF your bank sent</p>
+              <div className="flex flex-1 items-center overflow-hidden rounded-lg border border-slate-300 bg-white p-4 shadow-sm">
+                <pre
+                  className={`${mono.className} -rotate-1 overflow-x-auto whitespace-pre text-[11px] leading-5 text-slate-500`}
+                >
+                  {MESSY}
+                </pre>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-center">
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-700 text-white shadow-sm">
+                <ArrowRight className="hidden lg:block" size={18} />
+                <ChevronDown className="lg:hidden" size={18} />
+              </span>
+            </div>
+
+            <div className="flex min-w-0 flex-col">
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <p className="text-sm font-medium text-slate-500">After: ready to import</p>
+                <button
+                  onClick={downloadCsv}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2"
+                >
+                  <Download size={13} />
+                  Download .CSV
+                </button>
+              </div>
+              <div className="flex-1 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+                <table className="w-full min-w-[580px] text-left text-sm">
+                  <thead className="bg-slate-100 text-slate-700">
+                    <tr>
+                      {HEAD.map((h, i) => (
+                        <th key={h} className={`px-3 py-2.5 font-semibold ${i > 2 ? "text-right" : ""}`}>
+                          {h}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className={`${mono.className} text-[12.5px]`}>
+                    {ROWS.map((r) => (
+                      <tr key={r[0] + r[1]} className="border-t border-slate-100">
+                        {r.map((c, i) => (
+                          <td
+                            key={i}
+                            className={`px-3 py-2.5 ${i > 2 ? "text-right tabular-nums" : ""} ${
+                              i === 4 && c ? "font-medium text-emerald-700" : "text-slate-800"
+                            }`}
+                          >
+                            {c || <span className="text-slate-300">–</span>}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Benefits */}
+        <section className="mx-auto max-w-6xl px-5 pb-24">
+          <div className="grid gap-10 md:grid-cols-3">
+            {BENEFITS.map(({ icon: Icon, title, text }) => (
+              <div key={title} className="border-t-2 border-slate-900 pt-6">
+                <Icon className="text-emerald-700" size={26} />
+                <h3 className="mt-4 text-lg font-semibold text-slate-900">{title}</h3>
+                <p className="mt-2 leading-relaxed text-slate-600">{text}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Pricing */}
+        <section id="pricing" className="border-y border-slate-200 bg-slate-50 py-20">
+          <div className="mx-auto max-w-4xl px-5">
+            <h2 className="text-center text-3xl font-bold tracking-tight text-slate-900">
+              Simple, transparent pricing
+            </h2>
+            <p className="mt-3 text-center text-slate-600">Start free. Upgrade when your statements pile up.</p>
+
+            <div className="mt-12 grid gap-6 md:grid-cols-2">
+              <div className="flex flex-col rounded-2xl border border-slate-200 bg-white p-8">
+                <h3 className="text-lg font-semibold text-slate-900">Starter</h3>
+                <p className="mt-3 text-4xl font-bold text-slate-900">
+                  Free
+                </p>
+                <ul className="mt-6 flex-1 space-y-3 text-slate-700">
+                  {["5 pages/month", "CSV export", "Zero data retention"].map((f) => (
+                    <li key={f} className="flex items-center gap-2.5">
+                      <Check className="text-emerald-700" size={18} />
+                      {f}
+                    </li>
+                  ))}
+                </ul>
+                <button
+                  onClick={focusWaitlist}
+                  className="mt-8 rounded-lg border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-900 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2"
+                >
+                  Join the waitlist
+                </button>
+              </div>
+
+              <div className="relative flex flex-col rounded-2xl bg-emerald-900 p-8 text-emerald-50 shadow-xl">
+                <span className="absolute right-6 top-6 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-900">
+                  Most Popular
+                </span>
+                <h3 className="text-lg font-semibold text-white">Pro</h3>
+                <p className="mt-3 text-4xl font-bold text-white">
+                  $12<span className="text-base font-medium text-emerald-200">/month</span>
+                </p>
+                <ul className="mt-6 flex-1 space-y-3">
+                  {["300 pages/month", "Excel & CSV export", "Bulk upload", "Priority processing"].map((f) => (
+                    <li key={f} className="flex items-center gap-2.5">
+                      <Check className="text-emerald-300" size={18} />
+                      {f}
+                    </li>
+                  ))}
+                </ul>
+                <button
+                  onClick={focusWaitlist}
+                  className="mt-8 rounded-lg bg-white px-5 py-3 text-sm font-semibold text-emerald-900 transition-colors hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-emerald-900"
+                >
+                  Get Pro early access
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* FAQ */}
+        <section className="mx-auto max-w-2xl px-5 py-20">
+          <h2 className="text-center text-3xl font-bold tracking-tight text-slate-900">Questions, answered</h2>
+          <div className="mt-10 divide-y divide-slate-200 border-y border-slate-200">
+            {FAQ.map(({ q, a }) => (
+              <details key={q} className="group py-5">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 [&::-webkit-details-marker]:hidden">
+                  {q}
+                  <ChevronDown
+                    size={18}
+                    className="shrink-0 text-slate-500 transition-transform group-open:rotate-180"
+                  />
+                </summary>
+                <p className="mt-3 leading-relaxed text-slate-600">{a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
       </main>
+
+      {/* Footer */}
+      <footer className="border-t border-slate-200 bg-slate-50">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-5 py-8 text-sm text-slate-500 sm:flex-row">
+          <div className="flex items-center gap-2 font-semibold text-slate-900">
+            <FileSpreadsheet size={16} className="text-emerald-700" />
+            PDF2Ledger
+          </div>
+          <nav className="flex gap-6">
+            <a href="#" className="hover:text-slate-900">Privacy</a>
+            <a href="#" className="hover:text-slate-900">Terms</a>
+            <a href="#" className="hover:text-slate-900">Contact</a>
+          </nav>
+          <p>&copy; 2026 PDF2Ledger. All rights reserved.</p>
+        </div>
+      </footer>
     </div>
   );
 }
