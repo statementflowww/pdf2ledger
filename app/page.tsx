@@ -35,11 +35,11 @@ Continued on next page...`;
 
 const HEAD = ["Date", "Description", "Category", "Debit", "Credit", "Balance"];
 const ROWS = [
-  ["2025-03-01", "ACME Ltd – Invoice 1042", "Income", "", "4,200.00", "6,512.40"],
-  ["2025-03-02", "AWS EMEA", "Hosting", "184.17", "", "6,328.23"],
-  ["2025-03-04", "Starbucks #2281", "Meals", "12.60", "", "6,315.63"],
-  ["2025-03-05", "Office Depot", "Office supplies", "96.40", "", "6,219.23"],
-  ["2025-03-07", "Adobe Systems", "Software", "54.99", "", "6,164.24"],
+  ["2026-03-01", "ACME Ltd – Invoice 1042", "Income", "", "4,200.00", "6,512.40"],
+  ["2026-03-02", "AWS EMEA", "Hosting", "184.17", "", "6,328.23"],
+  ["2026-03-04", "Starbucks #2281", "Meals", "12.60", "", "6,315.63"],
+  ["2026-03-05", "Office Depot", "Office supplies", "96.40", "", "6,219.23"],
+  ["2026-03-07", "Adobe Systems", "Software", "54.99", "", "6,164.24"],
 ];
 
 const BENEFITS = [
@@ -282,7 +282,7 @@ export default function Page() {
                   Free
                 </p>
                 <ul className="mt-6 flex-1 space-y-3 text-slate-700">
-                  {["5 pages/month", "CSV export", "Zero data retention"].map((f) => (
+                  {["10 pages/month", "CSV export", "Zero data retention"].map((f) => (
                     <li key={f} className="flex items-center gap-2.5">
                       <Check className="text-emerald-700" size={18} />
                       {f}
