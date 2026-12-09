@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { IBM_Plex_Sans, IBM_Plex_Mono } from "next/font/google";
 import {
   FileSpreadsheet,
@@ -45,8 +46,8 @@ const ROWS = [
 const BENEFITS = [
   {
     icon: ShieldCheck,
-    title: "Zero Data Retention",
-    text: "Files are processed in memory and wiped the moment your conversion finishes. Nothing is saved, so there is nothing to leak.",
+    title: "No App-Side File Storage",
+    text: "PDF2Ledger does not intentionally save a copy of your statement. Files are sent to Google Gemini for extraction and are subject to Google's data-handling terms.",
   },
   {
     icon: Globe2,
@@ -63,7 +64,7 @@ const BENEFITS = [
 const FAQ = [
   {
     q: "Is my financial data safe?",
-    a: "Your PDF is processed in memory and deleted as soon as the conversion finishes. We never write statements to disk, keep your transactions, or use them to train models.",
+    a: "Your PDF is sent to Google Gemini to extract transactions. PDF2Ledger does not intentionally save a copy of the statement, but Google's data-handling terms apply. Review those terms before uploading sensitive documents.",
   },
   {
     q: "Which banks and formats are supported?",
@@ -126,9 +127,17 @@ export default function Page() {
             </span>
             PDF2Ledger
           </a>
-          <button onClick={focusWaitlist} className={`${btn} !py-2`}>
-            Join Waitlist
-          </button>
+          <div className="flex items-center gap-3">
+            <Link
+              href="/app"
+              className="hidden rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-100 sm:inline-flex"
+            >
+              Try Converter
+            </Link>
+            <button onClick={focusWaitlist} className={`${btn} !py-2`}>
+              Join Waitlist
+            </button>
+          </div>
         </div>
       </header>
 
@@ -143,8 +152,9 @@ export default function Page() {
             Turn PDF Bank Statements into Clean Excel &amp; CSV in Seconds.
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-slate-600">
-            Stop manually typing transactions. Upload any PDF statement, get accurate columns ready for
-            QuickBooks, Xero, or Excel—with zero data stored on our servers.
+            Stop manually typing transactions. Upload a PDF statement and review the extracted rows
+            before exporting to CSV or Excel. Files are processed by Google Gemini; review its data-handling
+            terms before uploading sensitive statements.
           </p>
 
           <div className="mx-auto mt-9 max-w-lg">
@@ -184,7 +194,16 @@ export default function Page() {
               </p>
             )}
             {status !== "success" && (
-              <p className="mt-3 text-sm text-slate-500">Free 10 pages upon launch. No credit card required.</p>
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm">
+                <p className="text-slate-500">Free 10 pages upon launch. No credit card required.</p>
+                <Link
+                  href="/app"
+                  className="inline-flex items-center gap-1 font-semibold text-emerald-700 hover:text-emerald-800 hover:underline"
+                >
+                  Try the converter
+                  <ArrowRight size={14} />
+                </Link>
+              </div>
             )}
           </div>
         </section>
@@ -282,7 +301,7 @@ export default function Page() {
                   Free
                 </p>
                 <ul className="mt-6 flex-1 space-y-3 text-slate-700">
-                  {["10 pages/month", "CSV export", "Zero data retention"].map((f) => (
+                  {["10 pages/month", "CSV export", "No app-side file storage"].map((f) => (
                     <li key={f} className="flex items-center gap-2.5">
                       <Check className="text-emerald-700" size={18} />
                       {f}
