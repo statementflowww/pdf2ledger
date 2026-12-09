@@ -8,7 +8,9 @@ const GEMINI_REQUEST_TIMEOUT_MS = 15_000;
 
 // Set GEMINI_MODEL in Vercel to switch models without a code change.
 const GEMINI_MODEL = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
-const GEMINI_FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL?.trim();
+const GEMINI_FALLBACK_MODEL =
+  process.env.GEMINI_FALLBACK_MODEL?.trim() ||
+  (GEMINI_MODEL === "gemini-3.8-flash" ? "gemini-3.5-flash-lite" : "gemini-3.8-flash");
 
 async function generateWithFallback(
   ai: GoogleGenAI,

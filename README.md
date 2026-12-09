@@ -10,7 +10,7 @@ PDF2Ledger extracts transactions from a bank statement PDF and lets the user rev
 
 The converter accepts one PDF at a time, up to 4 MiB. It sends the document to Google Gemini for extraction; see the in-app Privacy and Terms pages before uploading sensitive files.
 
-Set `GEMINI_MODEL` to select the primary Gemini model. Each Gemini request has a 15-second timeout, and the API retries the primary model once after a short delay to avoid exceeding Vercel's function deadline. You can also set `GEMINI_FALLBACK_MODEL` (for example, `gemini-3.8-flash`) to try a second model after a temporary 503 or timeout. Add both variables in the Vercel project's environment settings, then redeploy. A fallback model may have different availability and pricing.
+Set `GEMINI_MODEL` to select the primary Gemini model. Each Gemini request has a 15-second timeout, and the API retries the primary model once after a short delay to avoid exceeding Vercel's function deadline. After a temporary 503 or timeout, it tries `GEMINI_FALLBACK_MODEL`, which defaults to `gemini-3.8-flash`; override it in Vercel if needed. A fallback model may have different availability and pricing.
 
 ## Production rate limiting
 
