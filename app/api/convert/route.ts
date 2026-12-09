@@ -7,6 +7,29 @@ export const maxDuration = 60;
 
 // Set GEMINI_MODEL in Vercel to switch models without a code change.
 const GEMINI_MODEL = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
+const GEMINI_FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL?.trim();
+
+async function generateWithFallback(
+  ai: GoogleGenAI,
+  request: Parameters<typeof ai.models.generateContent>[0]
+) {
+  try {
+    return await ai.models.generateContent(request);
+  } catch (error) {
+    // Gemini can temporarily reject requests during demand spikes. Give the
+    // primary model one brief retry, then use an optional configured fallback.
+    if (getUpstreamStatus(error) !== 503) throw error;
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    try {
+      return await ai.models.generateContent(request);
+    } catch (retryError) {
+      if (getUpstreamStatus(retryError) !== 503 || !GEMINI_FALLBACK_MODEL || GEMINI_FALLBACK_MODEL === GEMINI_MODEL) {
+        throw retryError;
+      }
+      return ai.models.generateContent({ ...request, model: GEMINI_FALLBACK_MODEL });
+    }
+  }
+}
 
 class ConversionOutputError extends Error {
   constructor(message = "Gemini returned an invalid transaction list.") {
@@ -193,7 +216,7 @@ export async function POST(req: NextRequest) {
     }
     const base64Pdf = Buffer.from(arrayBuffer).toString("base64");
 
-    const response = await ai.models.generateContent({
+    const response = await generateWithFallback(ai, {
       model: GEMINI_MODEL,
       contents: [
         {
