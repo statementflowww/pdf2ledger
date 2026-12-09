@@ -46,7 +46,18 @@ function getUpstreamStatus(error: unknown): number | null {
 
 function isTemporaryGeminiFailure(error: unknown) {
   const name = (error as { name?: unknown } | null)?.name;
-  return getUpstreamStatus(error) === 503 || name === "RequestTimeoutError" || name === "APIConnectionTimeoutError";
+  const status = getUpstreamStatus(error);
+  return (
+    status === 408 ||
+    status === 429 ||
+    status === 500 ||
+    status === 502 ||
+    status === 503 ||
+    status === 504 ||
+    status === 529 ||
+    name === "RequestTimeoutError" ||
+    name === "APIConnectionTimeoutError"
+  );
 }
 
 // Never log statement content. JSON.parse errors can quote model output, so only
