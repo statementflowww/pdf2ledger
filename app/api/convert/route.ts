@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { GoogleGenAI, Type } from "@google/genai";
 import { checkConversionRateLimit, checkDailyConversionBudget } from "../../lib/rate-limit";
 
-// Allow up to 60s for longer statements (Vercel's default can be shorter).
+// Leave time for request parsing and response serialization after Gemini calls.
 export const maxDuration = 60;
+const GEMINI_REQUEST_TIMEOUT_MS = 15_000;
 
 // Set GEMINI_MODEL in Vercel to switch models without a code change.
 const GEMINI_MODEL = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
@@ -18,12 +19,12 @@ async function generateWithFallback(
   } catch (error) {
     // Gemini can temporarily reject requests during demand spikes. Give the
     // primary model one brief retry, then use an optional configured fallback.
-    if (getUpstreamStatus(error) !== 503) throw error;
+    if (!isTemporaryGeminiFailure(error)) throw error;
     await new Promise((resolve) => setTimeout(resolve, 1_000));
     try {
       return await ai.models.generateContent(request);
     } catch (retryError) {
-      if (getUpstreamStatus(retryError) !== 503 || !GEMINI_FALLBACK_MODEL || GEMINI_FALLBACK_MODEL === GEMINI_MODEL) {
+      if (!isTemporaryGeminiFailure(retryError) || !GEMINI_FALLBACK_MODEL || GEMINI_FALLBACK_MODEL === GEMINI_MODEL) {
         throw retryError;
       }
       return ai.models.generateContent({ ...request, model: GEMINI_FALLBACK_MODEL });
@@ -41,6 +42,11 @@ class ConversionOutputError extends Error {
 function getUpstreamStatus(error: unknown): number | null {
   const status = (error as { status?: unknown } | null)?.status;
   return typeof status === "number" ? status : null;
+}
+
+function isTemporaryGeminiFailure(error: unknown) {
+  const name = (error as { name?: unknown } | null)?.name;
+  return getUpstreamStatus(error) === 503 || name === "RequestTimeoutError" || name === "APIConnectionTimeoutError";
 }
 
 // Never log statement content. JSON.parse errors can quote model output, so only
@@ -61,7 +67,7 @@ function describeFailure(error: unknown): { message: string; status: number } {
       status: 422,
     };
   }
-  if (getUpstreamStatus(error) !== null) {
+  if (getUpstreamStatus(error) !== null || isTemporaryGeminiFailure(error)) {
     return {
       message: "The conversion service is temporarily unavailable. Please try again in a few minutes.",
       status: 503,
@@ -160,7 +166,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const ai = new GoogleGenAI({ apiKey });
+    const ai = new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        timeout: GEMINI_REQUEST_TIMEOUT_MS,
+        // The route controls retries so SDK defaults cannot exceed Vercel's deadline.
+        retryOptions: { attempts: 1 },
+      },
+    });
 
     const boundedBody = await readBoundedBody(req.body);
     if (!boundedBody) {
