@@ -23,7 +23,7 @@ function parseNum(val?: string) {
 async function readBoundedBody(body: ReadableStream<Uint8Array> | null): Promise<Blob | null> {
   if (!body) return new Blob();
   const reader = body.getReader();
-  const chunks: Uint8Array[] = [];
+  const chunks: ArrayBuffer[] = [];
   let totalBytes = 0;
 
   while (true) {
@@ -34,7 +34,9 @@ async function readBoundedBody(body: ReadableStream<Uint8Array> | null): Promise
       await reader.cancel();
       return null;
     }
-    chunks.push(value);
+    const copy = new ArrayBuffer(value.byteLength);
+    new Uint8Array(copy).set(value);
+    chunks.push(copy);
   }
 
   return new Blob(chunks);
