@@ -1,6 +1,51 @@
 import { NextRequest, NextResponse } from "next/server";
 import { GoogleGenAI, Type } from "@google/genai";
-import { checkConversionRateLimit } from "../../lib/rate-limit";
+import { checkConversionRateLimit, checkDailyConversionBudget } from "../../lib/rate-limit";
+
+// Allow up to 60s for longer statements (Vercel's default can be shorter).
+export const maxDuration = 60;
+
+// Set GEMINI_MODEL in Vercel to switch models without a code change.
+const GEMINI_MODEL = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
+
+class ConversionOutputError extends Error {
+  constructor(message = "Gemini returned an invalid transaction list.") {
+    super(message);
+    this.name = "ConversionOutputError";
+  }
+}
+
+function getUpstreamStatus(error: unknown): number | null {
+  const status = (error as { status?: unknown } | null)?.status;
+  return typeof status === "number" ? status : null;
+}
+
+// Never log statement content. JSON.parse errors can quote model output, so only
+// upstream API error messages (which describe the service, not the PDF) are logged.
+function logConversionError(error: unknown) {
+  const status = getUpstreamStatus(error);
+  console.error("PDF conversion failed", {
+    name: error instanceof Error ? error.name : "UnknownError",
+    status,
+    detail: status !== null && error instanceof Error ? error.message.slice(0, 300) : undefined,
+  });
+}
+
+function describeFailure(error: unknown): { message: string; status: number } {
+  if (error instanceof ConversionOutputError || error instanceof SyntaxError) {
+    return {
+      message: "We couldn't read transactions from this PDF. Please check that it is a bank statement and try again.",
+      status: 422,
+    };
+  }
+  if (getUpstreamStatus(error) !== null) {
+    return {
+      message: "The conversion service is temporarily unavailable. Please try again in a few minutes.",
+      status: 503,
+    };
+  }
+  return { message: "Something went wrong on our side. Please try again.", status: 500 };
+}
 
 const MAX_FILE_BYTES = 4 * 1024 * 1024;
 const MAX_REQUEST_BYTES = MAX_FILE_BYTES + 64 * 1024;
@@ -12,12 +57,28 @@ function getClientIp(req: NextRequest) {
   );
 }
 
+// Parses statement amounts such as "1,234.50", "-50.00", "(500.00)", "500.00-" or "75.10 DR".
+// Parentheses, a leading/trailing minus and a DR suffix all mean a negative number.
 function parseNum(val?: string) {
   if (!val?.trim()) return null;
-  const cleaned = val.replace(/,/g, "").replace(/[^0-9.-]/g, "");
-  if (!/^-?(?:\d+\.?\d*|\.\d+)$/.test(cleaned)) return null;
-  const num = Number(cleaned);
-  return Number.isFinite(num) ? num : null;
+  const raw = val.trim();
+  if (/\d\s*-\s*\d/.test(raw)) return null;
+  const negative =
+    /^\(.*\)$/.test(raw) || /(^|[^\d.])-\s*[\d.]/.test(raw) || /\d\s*-$/.test(raw) || /\bDR\b/i.test(raw);
+  const unsigned = raw.replace(/[^0-9.]/g, "");
+  if (!/^(?:\d+\.?\d*|\.\d+)$/.test(unsigned)) return null;
+  const num = Number(unsigned);
+  if (!Number.isFinite(num)) return null;
+  return negative ? -num : num;
+}
+
+// Normalizes an amount string while keeping the decimals it was printed with (so JPY and KWD stay correct).
+// debit/credit are always positive; balances keep their sign. Unparseable text is returned unchanged.
+function formatNum(val: string | undefined, absolute = false) {
+  const num = parseNum(val);
+  if (num === null) return val ?? "";
+  const decimals = (val ?? "").replace(/,/g, "").match(/\.(\d+)/)?.[1].length ?? 0;
+  return (absolute ? Math.abs(num) : num).toFixed(decimals);
 }
 
 async function readBoundedBody(body: ReadableStream<Uint8Array> | null): Promise<Blob | null> {
@@ -115,10 +176,25 @@ export async function POST(req: NextRequest) {
     if (signature.length !== 5 || String.fromCharCode(...signature) !== "%PDF-") {
       return NextResponse.json({ error: "The uploaded file is not a valid PDF." }, { status: 400 });
     }
+
+    // Global daily cap, checked only after the upload is validated so it counts real Gemini calls.
+    const budget = await checkDailyConversionBudget();
+    if (budget.unavailable) {
+      return NextResponse.json(
+        { error: "Conversion limits are unavailable. Please try again later." },
+        { status: 503 }
+      );
+    }
+    if (!budget.allowed) {
+      return NextResponse.json(
+        { error: "We've reached today's conversion capacity. Please try again tomorrow." },
+        { status: 503, headers: { "Retry-After": String(budget.retryAfter ?? 3600) } }
+      );
+    }
     const base64Pdf = Buffer.from(arrayBuffer).toString("base64");
 
     const response = await ai.models.generateContent({
-      model: "gemini-3.5-flash-lite",
+      model: GEMINI_MODEL,
       contents: [
         {
           inlineData: {
@@ -133,9 +209,10 @@ Strict Rules:
 3. Single-Column Amounts & CR/DR: If debits and credits share one column with minus signs (-), parentheses, or CR/DR suffixes, split them accurately:
    - Money out / DR / negative -> put positive plain number string in "debit" (e.g. "184.17"), leave "credit" "".
    - Money in / CR / positive deposit -> put positive plain number string in "credit" (e.g. "4200.00"), leave "debit" "".
-4. Running Balance: Extract the printed "balance" for each row as a plain number string (e.g. "6512.40"), or "" if not shown. Also extract statement "openingBalance" and "closingBalance" from the summary/header if present.
+4. Running Balance: Extract the printed "balance" for each row as a plain number string (e.g. "6512.40"), or "" if not shown. If a balance is overdrawn (shown as (500.00), 500.00-, or with DR), output it with a leading minus sign (e.g. "-500.00"). Also extract statement "openingBalance" and "closingBalance" from the summary/header if present.
 5. Assign a concise accounting Category (Income, Software, Hosting, Meals, Office supplies, Transfer, Utilities, Fee, etc.).
-6. Ignore headers, footers, page numbers, and summary lines.`,
+6. Ignore headers, footers, page numbers, and summary lines.
+7. Order: Return rows oldest first. If the statement lists newest first, reverse the order of the rows but keep each row's own printed balance unchanged.`,
       ],
       config: {
         responseMimeType: "application/json",
@@ -173,9 +250,17 @@ Strict Rules:
       },
     });
 
+    // A truncated response means the statement was too long for one pass; the JSON would be cut off.
+    if (String(response.candidates?.[0]?.finishReason) === "MAX_TOKENS") {
+      return NextResponse.json(
+        { error: "This statement is too long to convert in one go. Try splitting it into smaller PDFs." },
+        { status: 422 }
+      );
+    }
+
     const parsed: unknown = JSON.parse(response.text || "{}");
     if (typeof parsed !== "object" || parsed === null || !Array.isArray((parsed as { transactions?: unknown }).transactions)) {
-      throw new Error("Gemini returned an invalid transaction list.");
+      throw new ConversionOutputError();
     }
     const parsedData = parsed as {
       bankName?: string;
@@ -199,8 +284,8 @@ Strict Rules:
     let mismatchCount = 0;
 
     const reconciledTransactions = txs.map((tx: Record<string, string>, idx: number) => {
-      const debit = parseNum(tx.debit) ?? 0;
-      const credit = parseNum(tx.credit) ?? 0;
+      const debit = Math.abs(parseNum(tx.debit) ?? 0);
+      const credit = Math.abs(parseNum(tx.credit) ?? 0);
       const printedBal = parseNum(tx.balance);
       let balanceMismatch = false;
 
@@ -219,6 +304,9 @@ Strict Rules:
 
       return {
         ...tx,
+        debit: formatNum(tx.debit, true),
+        credit: formatNum(tx.credit, true),
+        balance: formatNum(tx.balance),
         balanceMismatch,
       };
     });
@@ -239,10 +327,8 @@ Strict Rules:
       transactions: reconciledTransactions,
     });
   } catch (error) {
-    console.error("PDF conversion error:", error);
-    return NextResponse.json(
-      { error: "Failed to parse PDF statement. Please ensure it is a valid statement." },
-      { status: 500 }
-    );
+    logConversionError(error);
+    const failure = describeFailure(error);
+    return NextResponse.json({ error: failure.message }, { status: failure.status });
   }
 }

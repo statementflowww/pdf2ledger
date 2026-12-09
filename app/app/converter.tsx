@@ -106,7 +106,9 @@ function getRows(result: ConversionResult) {
 }
 
 function csvCell(value: string) {
-  const safeValue = /^[\t\r\n ]*[=+\-@]/.test(value) ? `'${value}` : value;
+  // Neutralize spreadsheet formulas, but leave plain negative numbers (e.g. overdrawn balances) as numbers.
+  const isPlainNumber = /^-?\d+(?:\.\d+)?$/.test(value);
+  const safeValue = /^[\t\r\n ]*[=+\-@]/.test(value) && !isPlainNumber ? `'${value}` : value;
   return `"${safeValue.replace(/"/g, '""')}"`;
 }
 
