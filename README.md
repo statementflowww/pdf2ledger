@@ -1,36 +1,28 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# PDF2Ledger
 
-## Getting Started
+PDF2Ledger extracts transactions from a bank statement PDF and lets the user review the rows and export CSV or XLSX.
 
-First, run the development server:
+## Run locally
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+1. Install dependencies with `npm install`.
+2. Copy `.env.example` to `.env.local` and set `GEMINI_API_KEY`.
+3. Run `npm run dev` and open `http://localhost:3000`.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The converter accepts one PDF at a time, up to 4 MiB. It sends the document to Google Gemini for extraction; see the in-app Privacy and Terms pages before uploading sensitive files.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Production rate limiting
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Production requires a shared Upstash Redis REST database. Set these environment variables in the deployment environment:
 
-## Learn More
+- `UPSTASH_REDIS_REST_URL`
+- `UPSTASH_REDIS_REST_TOKEN`
 
-To learn more about Next.js, take a look at the following resources:
+The API uses an atomic Redis script to limit conversion requests to five per IP address in a 60-second window. It hashes the IP before using it as a Redis key. If either variable is missing or Redis cannot be reached, production conversion requests fail closed with HTTP 503. Local development without these variables uses a process-local fallback limiter.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Create an Upstash Redis database and use its HTTPS REST URL and token. Do not commit `.env.local` or production secrets.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Current product scope
 
-## Deploy on Vercel
+The prototype has no sign-in, subscriptions, monthly page quotas, bulk upload, or paid plans. The landing page describes the features currently present in the converter.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The waitlist and contact forms submit directly to the configured Formspree endpoint in `app/page.tsx` and `app/contact/page.tsx`. Confirm that the endpoint is connected to the intended Formspree account before using those forms publicly.

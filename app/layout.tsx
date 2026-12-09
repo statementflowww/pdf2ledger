@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "PDF2Ledger | Convert PDF Bank Statements to Excel & CSV",
   description:
-    "Turn PDF bank statements into clean Excel and CSV files in seconds. Zero data stored. Join the waitlist for early access.",
+    "Extract transactions from PDF bank statements, review balance checks, and export CSV or XLSX.",
   verification: {
     google: "IuMMh49w5uckBEg1F5PDjZa3ah4huGVnF_LUkfkD5eM",
   },

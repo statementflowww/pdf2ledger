@@ -30,12 +30,14 @@ type ConversionResult = {
   currency: string;
   openingBalance: string;
   closingBalance: string;
+  balanceVerificationComplete: boolean;
   mismatchCount: number;
   closingMismatch: boolean;
   transactions: Transaction[];
 };
 
 const HEADERS = ["Date", "Description", "Category", "Debit", "Credit", "Balance"];
+const MAX_FILE_BYTES = 4 * 1024 * 1024;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -74,7 +76,8 @@ function parseConversionResult(value: unknown): ConversionResult | null {
   if (
     typeof value.mismatchCount !== "number" ||
     !Number.isFinite(value.mismatchCount) ||
-    typeof value.closingMismatch !== "boolean"
+    typeof value.closingMismatch !== "boolean" ||
+    typeof value.balanceVerificationComplete !== "boolean"
   ) {
     return null;
   }
@@ -84,6 +87,7 @@ function parseConversionResult(value: unknown): ConversionResult | null {
     currency: typeof value.currency === "string" ? value.currency : "",
     openingBalance: typeof value.openingBalance === "string" ? value.openingBalance : "",
     closingBalance: typeof value.closingBalance === "string" ? value.closingBalance : "",
+    balanceVerificationComplete: value.balanceVerificationComplete,
     mismatchCount: value.mismatchCount,
     closingMismatch: value.closingMismatch,
     transactions,
@@ -119,9 +123,19 @@ export default function Converter() {
 
     setResult(null);
     setError("");
-    if (nextFile.type !== "application/pdf") {
+    if (nextFile.type !== "application/pdf" && !nextFile.name.toLowerCase().endsWith(".pdf")) {
       setFile(null);
       setError("Please choose a PDF file.");
+      return;
+    }
+    if (nextFile.size === 0) {
+      setFile(null);
+      setError("The selected file is empty.");
+      return;
+    }
+    if (nextFile.size > MAX_FILE_BYTES) {
+      setFile(null);
+      setError("PDFs must be 4 MiB or smaller.");
       return;
     }
 
@@ -192,10 +206,7 @@ export default function Converter() {
     XLSX.writeFile(workbook, `${getFileBaseName(file?.name)}.xlsx`);
   }
 
-  const balanceDataComplete =
-    Boolean(result?.openingBalance && result.closingBalance) &&
-    Boolean(result?.transactions.length) &&
-    Boolean(result?.transactions.every((transaction) => transaction.balance.trim()));
+  const balanceDataComplete = Boolean(result?.balanceVerificationComplete);
   const hasBalanceMismatch = Boolean(result && (result.mismatchCount > 0 || result.closingMismatch));
 
   return (
@@ -236,7 +247,7 @@ export default function Converter() {
             >
               <FileUp className="mb-3 text-emerald-700" size={30} />
               <span className="font-semibold text-slate-900">Choose a bank statement PDF</span>
-              <span className="mt-1 text-sm text-slate-500">PDF files only</span>
+              <span className="mt-1 text-sm text-slate-500">PDF files up to 4 MiB</span>
               <input
                 id="statement"
                 type="file"
@@ -250,7 +261,7 @@ export default function Converter() {
             <p id="file-guidance" className="mt-3 text-xs leading-relaxed text-slate-500">
               Your PDF is sent to this app&apos;s server and then to Google Gemini for extraction. PDF2Ledger
               does not intentionally save a copy; Google&apos;s data-handling terms apply. Only upload files if
-              you accept those terms.
+              you accept those terms. Conversion requests are limited to 5 per minute per IP address.
             </p>
 
             {file && (
@@ -404,7 +415,7 @@ export default function Converter() {
               )}
               {!hasBalanceMismatch && !balanceDataComplete && result.transactions.length > 0 && (
                 <p role="status" className="border-t border-slate-200 bg-slate-50 px-5 py-3 text-sm text-slate-600">
-                  Balance verification is incomplete because the statement does not contain all required opening, closing, or row balances.
+                  Balance verification is incomplete because the statement is missing an opening balance, closing balance, transaction amount, or row balance.
                 </p>
               )}
             </section>

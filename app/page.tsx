@@ -9,7 +9,6 @@ import {
   Globe2,
   Table2,
   CheckCircle2,
-  Check,
   Loader2,
   AlertCircle,
   Download,
@@ -20,7 +19,7 @@ import {
 const sans = IBM_Plex_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"] });
 const mono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500"] });
 
-// Swap in your own Formspree form ID when you're ready.
+// Used by the waitlist and contact forms.
 const FORMSPREE_ENDPOINT = "https://formspree.io/f/mzegzona";
 
 const MESSY = `FIRST NATIONAL BANK            Pg 1/3
@@ -46,29 +45,29 @@ const ROWS = [
 const BENEFITS = [
   {
     icon: ShieldCheck,
-    title: "No App-Side File Storage",
-    text: "PDF2Ledger does not intentionally save a copy of your statement. Files are sent to Google Gemini for extraction and are subject to Google's data-handling terms.",
+    title: "No account required today",
+    text: "The current prototype has no sign-in or subscription system. Each upload is sent to Google Gemini for extraction.",
   },
   {
     icon: Globe2,
-    title: "Any Bank, Any Format",
-    text: "Works with US, UK, EU, and international PDF statements. No per-bank setup or templates to configure.",
+    title: "PDF statement extraction",
+    text: "The converter accepts one PDF statement at a time, up to 4 MiB. Scanned statements may take longer to process.",
   },
   {
     icon: Table2,
-    title: "Accounting-Ready",
-    text: "Export to CSV or XLSX with clean columns that import into QuickBooks, Xero, or Excel without broken rows.",
+    title: "CSV and Excel export",
+    text: "Review the extracted rows and balance checks before downloading a CSV or XLSX file.",
   },
 ];
 
 const FAQ = [
   {
     q: "Is my financial data safe?",
-    a: "Your PDF is sent to Google Gemini to extract transactions. PDF2Ledger does not intentionally save a copy of the statement, but Google's data-handling terms apply. Review those terms before uploading sensitive documents.",
+    a: "The PDF is sent to the app server and Google Gemini for extraction. The app code does not intentionally save a copy, but hosting and AI providers may process request data under their own terms. Read the Privacy page and provider terms before uploading sensitive statements.",
   },
   {
     q: "Which banks and formats are supported?",
-    a: "Statements from banks in the US, UK, EU, and elsewhere. PDF2Ledger reads the layout of each statement directly, so there is no list of supported banks to check first.",
+    a: "The prototype is designed to extract transactions from PDF bank statements. Layouts vary, so review every result and compare it with the original statement. Upload one PDF of up to 4 MiB per request.",
   },
   {
     q: "How accurate is the conversion?",
@@ -146,15 +145,15 @@ export default function Page() {
         <section className="mx-auto max-w-3xl px-5 pb-14 pt-16 text-center sm:pt-24">
           <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-sm font-medium text-emerald-800">
             <ShieldCheck size={15} />
-            Privacy-First Bank Statement Converter
+            Bank Statement PDF Converter
           </span>
           <h1 className="mt-6 text-4xl font-bold leading-[1.1] tracking-tight text-slate-900 sm:text-6xl">
             Turn PDF Bank Statements into Clean Excel &amp; CSV in Seconds.
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-slate-600">
-            Stop manually typing transactions. Upload a PDF statement and review the extracted rows
-            before exporting to CSV or Excel. Files are processed by Google Gemini; review its data-handling
-            terms before uploading sensitive statements.
+            Upload one PDF statement, review the extracted rows and balance checks, then export to CSV or
+            Excel. The current prototype has no accounts, subscriptions, or monthly page quotas. Files are
+            processed by Google Gemini; review the provider terms before uploading sensitive statements.
           </p>
 
           <div className="mx-auto mt-9 max-w-lg">
@@ -187,6 +186,11 @@ export default function Page() {
                 </button>
               </form>
             )}
+            {status !== "success" && (
+              <p className="mt-3 text-center text-xs text-slate-500">
+                Waitlist email is sent to Formspree. See our <Link href="/privacy" className="underline">Privacy page</Link>.
+              </p>
+            )}
             {status === "error" && (
               <p role="alert" className="mt-3 flex items-center justify-center gap-2 text-sm text-red-600">
                 <AlertCircle size={16} />
@@ -195,7 +199,7 @@ export default function Page() {
             )}
             {status !== "success" && (
               <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm">
-                <p className="text-slate-500">Free 10 pages upon launch. No credit card required.</p>
+                <p className="text-slate-500">One PDF at a time, up to 4 MiB. No account required.</p>
                 <Link
                   href="/app"
                   className="inline-flex items-center gap-1 font-semibold text-emerald-700 hover:text-emerald-800 hover:underline"
@@ -286,60 +290,19 @@ export default function Page() {
           </div>
         </section>
 
-        {/* Pricing */}
-        <section id="pricing" className="border-y border-slate-200 bg-slate-50 py-20">
-          <div className="mx-auto max-w-4xl px-5">
-            <h2 className="text-center text-3xl font-bold tracking-tight text-slate-900">
-              Simple, transparent pricing
-            </h2>
-            <p className="mt-3 text-center text-slate-600">Start free. Upgrade when your statements pile up.</p>
-
-            <div className="mt-12 grid gap-6 md:grid-cols-2">
-              <div className="flex flex-col rounded-2xl border border-slate-200 bg-white p-8">
-                <h3 className="text-lg font-semibold text-slate-900">Starter</h3>
-                <p className="mt-3 text-4xl font-bold text-slate-900">
-                  Free
-                </p>
-                <ul className="mt-6 flex-1 space-y-3 text-slate-700">
-                  {["10 pages/month", "CSV export", "No app-side file storage"].map((f) => (
-                    <li key={f} className="flex items-center gap-2.5">
-                      <Check className="text-emerald-700" size={18} />
-                      {f}
-                    </li>
-                  ))}
-                </ul>
-                <button
-                  onClick={focusWaitlist}
-                  className="mt-8 rounded-lg border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-900 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2"
-                >
-                  Join the waitlist
-                </button>
-              </div>
-
-              <div className="relative flex flex-col rounded-2xl bg-emerald-900 p-8 text-emerald-50 shadow-xl">
-                <span className="absolute right-6 top-6 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-900">
-                  Most Popular
-                </span>
-                <h3 className="text-lg font-semibold text-white">Pro</h3>
-                <p className="mt-3 text-4xl font-bold text-white">
-                  $12<span className="text-base font-medium text-emerald-200">/month</span>
-                </p>
-                <ul className="mt-6 flex-1 space-y-3">
-                  {["300 pages/month", "Excel & CSV export", "Bulk upload", "Priority processing"].map((f) => (
-                    <li key={f} className="flex items-center gap-2.5">
-                      <Check className="text-emerald-300" size={18} />
-                      {f}
-                    </li>
-                  ))}
-                </ul>
-                <button
-                  onClick={focusWaitlist}
-                  className="mt-8 rounded-lg bg-white px-5 py-3 text-sm font-semibold text-emerald-900 transition-colors hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-emerald-900"
-                >
-                  Get Pro early access
-                </button>
-              </div>
-            </div>
+        {/* Current access */}
+        <section id="access" className="border-y border-slate-200 bg-slate-50 py-20">
+          <div className="mx-auto max-w-3xl px-5 text-center">
+            <h2 className="text-3xl font-bold tracking-tight text-slate-900">Available in the current prototype</h2>
+            <p className="mt-3 leading-relaxed text-slate-600">
+              Convert one PDF up to 4 MiB per request, review the extracted transactions and balance checks,
+              then download CSV or XLSX. Account plans, monthly quotas, bulk upload, and paid subscriptions
+              are not available yet.
+            </p>
+            <Link href="/app" className={`${btn} mt-7`}>
+              Open the converter
+              <ArrowRight size={16} />
+            </Link>
           </div>
         </section>
 
@@ -371,9 +334,9 @@ export default function Page() {
             PDF2Ledger
           </div>
           <nav className="flex gap-6">
-            <a href="#" className="hover:text-slate-900">Privacy</a>
-            <a href="#" className="hover:text-slate-900">Terms</a>
-            <a href="#" className="hover:text-slate-900">Contact</a>
+            <Link href="/privacy" className="hover:text-slate-900">Privacy</Link>
+            <Link href="/terms" className="hover:text-slate-900">Terms</Link>
+            <Link href="/contact" className="hover:text-slate-900">Contact</Link>
           </nav>
           <p>&copy; 2026 PDF2Ledger. All rights reserved.</p>
         </div>
