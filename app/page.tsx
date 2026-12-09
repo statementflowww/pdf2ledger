@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { IBM_Plex_Sans, IBM_Plex_Mono } from "next/font/google";
 import {
   FileSpreadsheet,
@@ -14,6 +15,7 @@ import {
   Download,
   ChevronDown,
   ArrowRight,
+  Sparkles,
 } from "lucide-react";
 
 const sans = IBM_Plex_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"] });
@@ -23,40 +25,40 @@ const mono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500"] });
 const FORMSPREE_ENDPOINT = "https://formspree.io/f/mzegzona";
 
 const MESSY = `FIRST NATIONAL BANK            Pg 1/3
-Acct xxxx4471   STMT 01MAR-31MAR
+Acct xxxx4471   STMT 31DEC-07JAN
 DATE   DETAILS                  AMT    BAL
-0301 ACME LTD INV1042 PMT RCVD  4200.00CR 6512.40
-0302 AWS EMEA SARL LUX REF88213 184.17 6328.23
-0304 STARBUCKS #2281 SEATTLE WA   12.60  6315.63
-0305 OFFICE DEPOT 0912       96.40
+3112 ACME LTD INV1042 PMT RCVD  4200.00CR 6512.40
+0201 AWS EMEA SARL LUX REF88213 184.17DR 6328.23
+0401 STARBUCKS #2281 SEATTLE WA   12.60- 6315.63
+0501 OFFICE DEPOT 0912       96.40
    6219.23
-0307 ADOBE *SYSTEMS INC  54.99 6164.24
+0701 ADOBE *SYSTEMS INC  54.99 6164.24
 Continued on next page...`;
 
 const HEAD = ["Date", "Description", "Category", "Debit", "Credit", "Balance"];
 const ROWS = [
-  ["2026-03-01", "ACME Ltd – Invoice 1042", "Income", "", "4,200.00", "6,512.40"],
-  ["2026-03-02", "AWS EMEA", "Hosting", "184.17", "", "6,328.23"],
-  ["2026-03-04", "Starbucks #2281", "Meals", "12.60", "", "6,315.63"],
-  ["2026-03-05", "Office Depot", "Office supplies", "96.40", "", "6,219.23"],
-  ["2026-03-07", "Adobe Systems", "Software", "54.99", "", "6,164.24"],
+  ["2025-12-31", "ACME Ltd – Invoice 1042", "Income", "", "4,200.00", "6,512.40"],
+  ["2026-01-02", "AWS EMEA", "Hosting", "184.17", "", "6,328.23"],
+  ["2026-01-04", "Starbucks #2281", "Meals", "12.60", "", "6,315.63"],
+  ["2026-01-05", "Office Depot", "Office supplies", "96.40", "", "6,219.23"],
+  ["2026-01-07", "Adobe Systems", "Software", "54.99", "", "6,164.24"],
 ];
 
 const BENEFITS = [
   {
     icon: ShieldCheck,
     title: "Zero Data Retention",
-    text: "Files are processed in memory and wiped the moment your conversion finishes. Nothing is saved, so there is nothing to leak.",
+    text: "Files are processed in memory and wiped the moment your conversion finishes. Nothing is saved to disk, so there is nothing to leak.",
   },
   {
     icon: Globe2,
-    title: "Any Bank, Any Format",
-    text: "Works with US, UK, EU, and international PDF statements. No per-bank setup or templates to configure.",
+    title: "Scanned & Complex Layouts",
+    text: "Handles scanned image PDFs, wrapped multi-line descriptions, single-column CR/DR amounts, and year-end date rollovers automatically.",
   },
   {
     icon: Table2,
-    title: "Accounting-Ready",
-    text: "Export to CSV or XLSX with clean columns that import into QuickBooks, Xero, or Excel without broken rows.",
+    title: "Row-by-Row Balance Check",
+    text: "Every row's running balance is mathematically verified against opening and closing totals—flagging discrepancies instead of exporting silent errors.",
   },
 ];
 
@@ -66,12 +68,12 @@ const FAQ = [
     a: "Your PDF is processed in memory and deleted as soon as the conversion finishes. We never write statements to disk, keep your transactions, or use them to train models.",
   },
   {
-    q: "Which banks and formats are supported?",
-    a: "Statements from banks in the US, UK, EU, and elsewhere. PDF2Ledger reads the layout of each statement directly, so there is no list of supported banks to check first.",
+    q: "Does it work on scanned PDFs and messy bank formats?",
+    a: "Yes. PDF2Ledger handles scanned image-based PDFs without a text layer, merges multi-line wrapped descriptions into single rows, separates single-column CR/DR debits and credits, and accurately resolves year-end date rollovers (Dec to Jan).",
   },
   {
-    q: "How accurate is the conversion?",
-    a: "Each row's running balance is checked against the statement, and rows that don't reconcile are flagged so you can review them before importing.",
+    q: "How does it prevent silent math or parsing errors?",
+    a: "We recompute the running balance row by row (`Opening + Credits - Debits`) and compare it against the printed balance and closing total. Any row that doesn't reconcile is explicitly flagged before you import into QuickBooks, Xero, or Excel.",
   },
 ];
 
@@ -126,9 +128,17 @@ export default function Page() {
             </span>
             PDF2Ledger
           </a>
-          <button onClick={focusWaitlist} className={`${btn} !py-2`}>
-            Join Waitlist
-          </button>
+          <div className="flex items-center gap-3">
+            <Link
+              href="/app"
+              className="hidden rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-100 sm:inline-flex"
+            >
+              Try Converter
+            </Link>
+            <button onClick={focusWaitlist} className={`${btn} !py-2`}>
+              Join Waitlist
+            </button>
+          </div>
         </div>
       </header>
 
@@ -143,18 +153,27 @@ export default function Page() {
             Turn PDF Bank Statements into Clean Excel &amp; CSV in Seconds.
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-slate-600">
-            Stop manually typing transactions. Upload any PDF statement, get accurate columns ready for
-            QuickBooks, Xero, or Excel—with zero data stored on our servers.
+            Built for bookkeepers and business owners. Handles scanned PDFs, CR/DR columns, and
+            year-end rollovers with automated row-by-row balance verification—and zero data stored.
           </p>
 
           <div className="mx-auto mt-9 max-w-lg">
             {status === "success" ? (
               <div
                 role="status"
-                className="flex items-center justify-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-left font-medium text-emerald-900"
+                className="flex flex-col items-center justify-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-center font-medium text-emerald-900"
               >
-                <CheckCircle2 className="shrink-0 text-emerald-700" size={24} />
-                You&apos;re on the list! We&apos;ll send your early access invite soon.
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="shrink-0 text-emerald-700" size={22} />
+                  <span>You&apos;re in! Early access is unlocked.</span>
+                </div>
+                <Link
+                  href="/app"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800"
+                >
+                  Open PDF2Ledger Converter
+                  <ArrowRight size={15} />
+                </Link>
               </div>
             ) : (
               <form onSubmit={onSubmit} className="flex flex-col gap-3 sm:flex-row">
@@ -184,7 +203,16 @@ export default function Page() {
               </p>
             )}
             {status !== "success" && (
-              <p className="mt-3 text-sm text-slate-500">Free 10 pages upon launch. No credit card required.</p>
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm text-slate-500">
+                <span>Free 10 pages/month. No credit card required.</span>
+                <Link
+                  href="/app"
+                  className="inline-flex items-center gap-1 font-semibold text-emerald-700 hover:text-emerald-800 hover:underline"
+                >
+                  <Sparkles size={14} />
+                  Test live converter now
+                </Link>
+              </div>
             )}
           </div>
         </section>
@@ -193,7 +221,9 @@ export default function Page() {
         <section className="mx-auto max-w-6xl px-5 pb-20">
           <div className="grid items-stretch gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.45fr)]">
             <div className="flex flex-col">
-              <p className="mb-3 text-sm font-medium text-slate-500">Before: the PDF your bank sent</p>
+              <p className="mb-3 text-sm font-medium text-slate-500">
+                Before: messy PDF (year-end rollover, CR/DR, wrapped lines)
+              </p>
               <div className="flex flex-1 items-center overflow-hidden rounded-lg border border-slate-300 bg-white p-4 shadow-sm">
                 <pre
                   className={`${mono.className} -rotate-1 overflow-x-auto whitespace-pre text-[11px] leading-5 text-slate-500`}
@@ -211,8 +241,14 @@ export default function Page() {
             </div>
 
             <div className="flex min-w-0 flex-col">
-              <div className="mb-3 flex items-center justify-between gap-3">
-                <p className="text-sm font-medium text-slate-500">After: ready to import</p>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <p className="text-sm font-medium text-slate-500">After: verified &amp; ready to import</p>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+                    <CheckCircle2 size={12} />
+                    Balance Reconciled
+                  </span>
+                </div>
                 <button
                   onClick={downloadCsv}
                   className="inline-flex items-center gap-1.5 rounded-full bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2"
@@ -278,23 +314,26 @@ export default function Page() {
             <div className="mt-12 grid gap-6 md:grid-cols-2">
               <div className="flex flex-col rounded-2xl border border-slate-200 bg-white p-8">
                 <h3 className="text-lg font-semibold text-slate-900">Starter</h3>
-                <p className="mt-3 text-4xl font-bold text-slate-900">
-                  Free
-                </p>
+                <p className="mt-3 text-4xl font-bold text-slate-900">Free</p>
                 <ul className="mt-6 flex-1 space-y-3 text-slate-700">
-                  {["10 pages/month", "CSV export", "Zero data retention"].map((f) => (
+                  {[
+                    "10 pages/month",
+                    "CSV & Excel export",
+                    "Row-by-row balance check",
+                    "Zero data retention",
+                  ].map((f) => (
                     <li key={f} className="flex items-center gap-2.5">
                       <Check className="text-emerald-700" size={18} />
                       {f}
                     </li>
                   ))}
                 </ul>
-                <button
-                  onClick={focusWaitlist}
-                  className="mt-8 rounded-lg border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-900 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2"
+                <Link
+                  href="/app"
+                  className="mt-8 inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-900 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2"
                 >
-                  Join the waitlist
-                </button>
+                  Start converting free
+                </Link>
               </div>
 
               <div className="relative flex flex-col rounded-2xl bg-emerald-900 p-8 text-emerald-50 shadow-xl">
@@ -306,7 +345,12 @@ export default function Page() {
                   $12<span className="text-base font-medium text-emerald-200">/month</span>
                 </p>
                 <ul className="mt-6 flex-1 space-y-3">
-                  {["300 pages/month", "Excel & CSV export", "Bulk upload", "Priority processing"].map((f) => (
+                  {[
+                    "300 pages/month",
+                    "Scanned PDF OCR + Excel/CSV",
+                    "Bulk multi-statement upload",
+                    "Priority processing",
+                  ].map((f) => (
                     <li key={f} className="flex items-center gap-2.5">
                       <Check className="text-emerald-300" size={18} />
                       {f}
